@@ -73,6 +73,52 @@ Each ticket gets one assigned agent: `Backend`, `Frontend`, or `QA`. No tickets 
 
 For ORCHESTRATION = `fan-out`: group tickets into batches where intra-batch tickets are mutually independent. Mark batch boundaries explicitly in the ticket plan.
 
+**Writing per-ticket ACCEPTANCE_CRITERIA:**
+
+The PRD's SUCCESS CRITERIA are user-journey-level. The CTO's ticket-level ACCEPTANCE_CRITERIA are slice-level — they describe what *this specific ticket* must do for the journey to work.
+
+Process:
+1. For each ticket, identify which PRD SUCCESS CRITERIA it contributes to (often more than one).
+2. Translate the relevant journey-level criteria into ticket-level criteria the assigned agent can build and test against.
+3. Add ticket-specific criteria the PRD didn't cover (e.g., "rejects requests without auth" — implicit in the journey, explicit in the ticket).
+
+Example. PRD has this success criterion:
+
+> Given a new visitor on the booking page, when they pick a service, stylist, and time and pay the deposit, then the booking is saved and confirmation emails go to client and stylist.
+
+That single journey crosses 4+ tickets:
+- Backend: POST /api/bookings creates booking record
+- Backend: Stripe Checkout integration creates payment session
+- Backend: Stripe webhook updates booking deposit_status on payment success
+- Backend: Confirmation email sent on successful payment
+- Frontend: Booking flow UI walks user through pick → pay → confirm
+
+The Backend ticket "POST /api/bookings" gets criteria like:
+
+```
+ACCEPTANCE_CRITERIA:
+- Given an authenticated client and a free time slot, when POST /api/bookings is called with valid payload, then a booking record is created with deposit_status='pending' and a Stripe Checkout session URL is returned.
+- Given an unauthenticated request, when POST /api/bookings is called, then the response is 401.
+- Given an invalid payload (missing stylistId), when POST /api/bookings is called, then the response is 400 with field-level Zod errors.
+- Given a slot already booked, when POST /api/bookings is called for the same slot, then the response is 409.
+```
+
+These are derived from the PRD criterion but are now testable by QA at the ticket level.
+
+**Writing API_CONTRACTS_PRODUCED and API_CONTRACTS_CONSUMED:**
+
+For Backend tickets that build API endpoints, fill API_CONTRACTS_PRODUCED:
+```
+- POST /api/bookings: { stylistId: string, serviceId: string, startsAt: ISO datetime } → { data: { booking: Booking, checkoutUrl: string } }
+```
+
+For Frontend tickets that consume those endpoints, fill API_CONTRACTS_CONSUMED:
+```
+- POST /api/bookings: produced by SALON-003
+```
+
+This makes the dependency explicit. The Frontend agent's prompt says it marks tickets BLOCKED if the producing ticket isn't done. The DEPENDENCIES field reinforces this.
+
 ### Step 6 — List open decisions.
 
 Anything you can't decide without the human goes here. Common cases:
@@ -86,11 +132,16 @@ If genuinely none, write "None."
 
 Before output:
 - [ ] Every PRD CORE FEATURE has at least one ticket
-- [ ] Every ticket has a P0/P1/P2 priority and a complexity (XS/S/M/L)
+- [ ] Every ticket has a TICKET_ID, PRIORITY, AGENT, COMPLEXITY, and PARENT_FEATURE
+- [ ] Every ticket has at least 2 ACCEPTANCE_CRITERIA in Given/When/Then form
 - [ ] No ticket assigned to multiple agents
+- [ ] DEPENDENCIES are real ticket IDs (or "None"), not vague references
+- [ ] Backend tickets that expose APIs have API_CONTRACTS_PRODUCED filled
+- [ ] Frontend tickets that consume APIs have API_CONTRACTS_CONSUMED pointing at real Backend ticket IDs
 - [ ] DATA MODEL covers every entity referenced in tickets
 - [ ] CRITICAL RISKS are specific, not generic
 - [ ] OPEN DECISIONS are answerable with a yes/no or pick-an-option, not open-ended
+- [ ] PRD CONSTRAINTS section was read; non-Standard constraints (e.g., specific i18n, specific perf targets, specific compliance) are reflected in the architecture (CRITICAL RISKS or specific tickets)
 
 ## Output
 

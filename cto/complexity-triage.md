@@ -107,7 +107,34 @@ Within a single ticket, the assigned engineering agent spawns sub-agents for sub
 
 You may override the default, but you must justify it in the architecture brief's CRITICAL RISKS section.
 
-## Step 4 — Output
+## Step 4 — Decide whether to engage the Research Analyst
+
+The Research Analyst is a conditional agent that runs once between PRD approval and architecture, producing a Research Brief of facts the PM agent could not surface without specialist research. It costs one Sonnet (or Opus) invocation per project, which is a small fraction of an L project's total token spend but worth zero on small projects.
+
+### Engagement rules
+
+Output `ENGAGE_RESEARCH_ANALYST: yes` when ANY of:
+
+- COMPLEXITY = M and integrations dimension scored 3
+- COMPLEXITY = L (always — L projects always engage the Analyst)
+- CONSTRAINTS Compliance is anything other than "Standard PII handling, GDPR baseline"
+- PRD's SUPPORTING_DOCUMENTS field is non-empty
+- Novelty dimension scored 3 (genuinely new domain for the studio)
+
+Otherwise output `ENGAGE_RESEARCH_ANALYST: no`.
+
+### Dispatch scope
+
+When engagement is `yes`, also specify which sections of the Research Brief the Analyst should produce. Sections map to triggers:
+
+- `integration-feasibility` (Section 1) — when integrations dimension ≥ 2 OR PRD names non-default integrations
+- `compliance-landscape` (Section 2) — when CONSTRAINTS Compliance is non-Standard
+- `document-extraction` (Section 3) — when SUPPORTING_DOCUMENTS is non-empty
+- `competitive-context` (Section 4) — when novelty = 3 OR PM agent flagged competitive context useful
+
+The Analyst always produces Section 5 (Open Items) regardless.
+
+## Step 5 — Output
 
 Return exactly this block. Nothing more.
 
@@ -116,8 +143,10 @@ COMPLEXITY: <S|M|L>
 ORCHESTRATION: <linear|fan-out|sub-agents>
 SCORE: <number>/18 across [surface=N, data=N, integrations=N, compliance=N, async=N, novelty=N]
 OVERRIDES_APPLIED: <list any override rules that fired, or "None">
-RATIONALE: <2-3 sentences. Specifically: which dimensions drove the score and why this orchestration choice fits.>
+RATIONALE: <2-3 sentences>
 ESCALATE_BEFORE_ARCHITECTING: <yes|no>
+ENGAGE_RESEARCH_ANALYST: <yes|no>
+RESEARCH_DISPATCH_SCOPE: <comma-separated section names, or "n/a — analyst not engaged">
 ```
 
 `ESCALATE_BEFORE_ARCHITECTING: yes` is required when:
@@ -151,6 +180,8 @@ SCORE: 8/18 across [surface=2, data=1, integrations=2, compliance=1, async=1, no
 OVERRIDES_APPLIED: None
 RATIONALE: Small surface area, simple data model, two integrations, all studio-default. Linear orchestration fits — no parallelism advantage when each phase (auth → booking → payments → reminders) depends on the previous.
 ESCALATE_BEFORE_ARCHITECTING: no
+ENGAGE_RESEARCH_ANALYST: no
+RESEARCH_DISPATCH_SCOPE: n/a — analyst not engaged
 ```
 
 ### Example B — B2B SaaS for invoicing with Xero/Stripe sync
@@ -175,6 +206,8 @@ SCORE: 16/18 across [surface=3, data=3, integrations=3, compliance=2, async=3, n
 OVERRIDES_APPLIED: multi-tenant minimum M (already L)
 RATIONALE: Large across nearly all dimensions; multi-tenant + heavy async + financial integrations. Fan-out chosen over sub-agents because the work decomposes cleanly into parallel batches (auth/tenancy, sync layer, UI) without sub-agent coordination overhead.
 ESCALATE_BEFORE_ARCHITECTING: yes
+ENGAGE_RESEARCH_ANALYST: yes
+RESEARCH_DISPATCH_SCOPE: integration-feasibility, compliance-landscape, competitive-context
 ```
 
 This second example *stops here* until the human weighs in. The CTO does not architect an L without confirmation, because L often means "this should be two projects" or "the price needs to change."
@@ -201,6 +234,8 @@ SCORE: 6/18 across [surface=1, data=1, integrations=1, compliance=1, async=1, no
 OVERRIDES_APPLIED: None
 RATIONALE: Floor of every dimension. Linear orchestration; the entire build is essentially one Frontend ticket plus a Mailchimp wire-up.
 ESCALATE_BEFORE_ARCHITECTING: no
+ENGAGE_RESEARCH_ANALYST: no
+RESEARCH_DISPATCH_SCOPE: n/a — analyst not engaged
 ```
 
 For projects this small, the CTO should also flag in the architecture brief whether this is even worth running through the full agent pipeline, or whether a single-shot Frontend agent invocation is more economical.

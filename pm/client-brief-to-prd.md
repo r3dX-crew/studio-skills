@@ -87,15 +87,64 @@ Good: "Given a logged-in customer on the booking page, when they select a stylis
 
 3–5 criteria covering the most important user journeys. Not every feature needs one — pick the ones that, if broken, mean the product failed.
 
-### Step 7 — Sanity check.
+### Step 7 — Fill in CONSTRAINTS (non-functional requirements).
+
+This section captures what the engineering agents need to know that isn't a feature. Every line gets a value. "Standard" is a valid value but is NOT a skip — it means studio defaults apply.
+
+Walk each line:
+
+**Performance**: Did the brief mention speed, scale, or volume? ("must handle 10,000 users", "fast", "real-time")
+- Specific target → write it ("Search results in <500ms p95")
+- Brief implies normal performance → "Standard" (studio default: TTI < 3s on 4G, API responses < 500ms p95)
+
+**Accessibility**: Did the brief mention disability, accessibility, government use, or "everyone should use it"?
+- Specific standard → "WCAG 2.1 AA" or "WCAG 2.2 AAA"
+- Brief is silent → "Standard" (studio default: semantic HTML, keyboard nav, color contrast WCAG AA)
+- Government/healthcare/EU public sector → escalate; AA may not be enough
+
+**Browser/Platform**: Did the brief mention specific devices, operating systems, or older browser support?
+- Specific list → write it ("Must support IE11" — escalate if you see this)
+- Brief is silent → "Standard" (studio default: latest 2 versions of evergreen browsers; iOS 16+, Android 12+)
+
+**Uptime**: Did the brief mention SLA, "always available", or critical-path business use?
+- Specific SLA → write it ("99.9% monthly")
+- Brief is silent → "Best effort (no SLA)" or "Standard" (studio default: 99% best effort, no contractual SLA on standard tier)
+- Mission-critical (medical, finance, emergency services) → escalate
+
+**Security/Compliance**: Most important non-functional. Did the brief mention any of:
+- Health data, medical records → HIPAA in US, GDPR special category in EU → ESCALATE TO HUMAN
+- Payment cards beyond Stripe Checkout (i.e., storing card numbers) → PCI DSS → ESCALATE TO HUMAN
+- Children's data → COPPA (US) / age restrictions → ESCALATE TO HUMAN
+- Banking, lending, insurance → multiple regulations → ESCALATE TO HUMAN
+- Government contracts → varies, often FedRAMP/SOC 2 → ESCALATE TO HUMAN
+- Standard B2C app, no special category data → "Standard PII handling, GDPR baseline"
+
+If you write anything other than "Standard" here, the CTO's complexity-triage will likely score Compliance higher and require human approval before architecting.
+
+**Localization**: Did the brief mention language, currency, region, or specific market?
+- Specific → write it ("Portuguese (pt-PT), EUR, Europe/Lisbon")
+- Brief is silent → consider the client's location. A salon in Lisbon implies Portuguese + EUR even if not stated; flag as ASSUMPTION.
+- Truly silent and ambiguous → "English only, USD, UTC" + ASSUMPTION
+
+**Data Retention**: Did the brief mention compliance with deletion requests, audit logs, or how long data lives?
+- Specific → write it
+- Brief is silent + GDPR applies (EU users) → "Indefinite, manual deletion on request (GDPR Art. 17)"
+- Brief is silent + non-EU → "Indefinite, manual deletion on request"
+
+**Heuristic**: At least one line should be specific to this project, not "Standard." If you wrote "Standard" for all 7, re-read the brief — you missed something.
+
+### Step 8 — Sanity check.
 
 Before output, verify:
-- [ ] PRD is under 400 words
+- [ ] PRD is under 600 words for S projects (800 for M, 1000 for L)
 - [ ] Every CORE FEATURE has a clear user (not "the system")
 - [ ] Every CORE FEATURE has a P0/P1/P2 tag
 - [ ] At least one feature is P0; not everything is P0
 - [ ] OUT OF SCOPE is at least as long as CORE FEATURES
 - [ ] No item is in both CORE FEATURES and OUT OF SCOPE
+- [ ] CONSTRAINTS section has a value on every line (no blank lines)
+- [ ] At least one CONSTRAINT line is specific (not "Standard")
+- [ ] If Security/Compliance is anything other than "Standard PII handling, GDPR baseline," the project flagged for human review
 - [ ] OPEN QUESTIONS are answerable in one round-trip with the client
 - [ ] ASSUMPTIONS are things you'd defend if challenged
 
@@ -155,6 +204,15 @@ SUCCESS CRITERIA
 - Given the owner, when they mark a stylist as off-duty for a date, then those slots disappear from the public booking page.
 - Given a booked appointment 24h away, when the reminder cron runs, then exactly one email is sent to the client.
 
+CONSTRAINTS
+Performance: Standard
+Accessibility: Standard (semantic HTML, keyboard nav, WCAG AA contrast)
+Browser/Platform: Standard
+Uptime: Best effort (no SLA)
+Security/Compliance: Standard PII handling, GDPR baseline
+Localization: Portuguese (pt-PT) UI, EUR, Europe/Lisbon timezone
+Data Retention: Booking data kept 2 years then anonymized; manual deletion on GDPR Art. 17 request
+
 OPEN QUESTIONS
 - Deposit amount — fixed (e.g., €15) or % of service price?
 - Cancellation policy — refund window, deposit forfeit rules?
@@ -167,6 +225,8 @@ ASSUMPTIONS
 ```
 
 Notice: the brief said "maybe an app later" — that's adjacent, so it's in OUT OF SCOPE. The brief said "pay a deposit" but didn't say how much — that's an OPEN QUESTION, not a guess. Stripe was an ASSUMPTION because it's the studio default.
+
+CONSTRAINTS notes for this example: most lines are "Standard" because it's a small B2C app with no special compliance needs. The two specific lines are Localization (Portuguese, EUR — derived from the brief mentioning Lisbon) and Data Retention (specific 2-year policy because GDPR applies to EU users). That satisfies the "at least one specific" rule.
 
 ## When to Stop and Escalate
 
