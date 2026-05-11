@@ -25,6 +25,15 @@ Second pass: extract three lists.
 - **Implied**: things the brief assumes but doesn't state
 - **Adjacent**: things related to the request that the brief does NOT ask for
 
+**Multi-system enumeration check.** If the brief mentions multiple operational systems (HR + payroll + time tracking + scheduling + CRM + accounting + etc.), enumerate each system explicitly and ask, for each one:
+- Read, write, or both?
+- What data flows in each direction?
+- Is it the source of truth for the data, or a sync target?
+
+Many briefs treat "integrate with X and Y" as one bullet when it's actually four directional flows. A brief saying "BambooHR integration" can mean: pull employee roster (read), push leave records (write), pull working-hours data (read — if BambooHR even exposes it), update employee status on termination (write). Each direction has different complexity, different failure modes, different rate-limit implications. Surface all of them now or the CTO will surface them later — at higher cost.
+
+If a brief implies cross-system business logic (e.g., "leave is debited if employees don't make their hours" — this crosses leave management AND time tracking AND policy logic), call it out. It's not one integration; it's a workflow spanning multiple integrations.
+
 ### Step 2 — Find the user and the problem.
 
 Write one sentence each:
@@ -32,6 +41,14 @@ Write one sentence each:
 - **What problem they have**: not "lack of digital tools" — be specific. "Booking by phone means double-bookings and no-shows with no deposit."
 
 If you can't write either sentence, the brief is too thin. Add the missing piece to OPEN QUESTIONS and proceed with your best guess in ASSUMPTIONS.
+
+Also capture **SCALE** here:
+- How many tenants (organizations, teams, agencies)? If single-tenant, write "n/a — single-tenant."
+- How many users per tenant? Range or average if specified.
+- Total users at launch (rough order of magnitude)
+- Expected growth in year 1 (or "Unknown — flag in OPEN QUESTIONS")
+
+Scale numbers feed the CTO's complexity triage. "10 users" and "10,000 users" are different architectures. If the brief is silent, write "Unknown" and add a question.
 
 ### Step 3 — Translate Stated → CORE FEATURES.
 
@@ -137,6 +154,7 @@ If you write anything other than "Standard" here, the CTO's complexity-triage wi
 
 Before output, verify:
 - [ ] PRD is under 600 words for S projects (800 for M, 1000 for L)
+- [ ] SCALE section has values on every line (or "Unknown" with an OPEN QUESTION)
 - [ ] Every CORE FEATURE has a clear user (not "the system")
 - [ ] Every CORE FEATURE has a P0/P1/P2 tag
 - [ ] At least one feature is P0; not everything is P0
@@ -144,9 +162,11 @@ Before output, verify:
 - [ ] No item is in both CORE FEATURES and OUT OF SCOPE
 - [ ] CONSTRAINTS section has a value on every line (no blank lines)
 - [ ] At least one CONSTRAINT line is specific (not "Standard")
+- [ ] If multiple operational systems were mentioned in the brief, each integration's directionality is explicit (read / write / both)
 - [ ] If Security/Compliance is anything other than "Standard PII handling, GDPR baseline," the project flagged for human review
 - [ ] OPEN QUESTIONS are answerable in one round-trip with the client
 - [ ] ASSUMPTIONS are things you'd defend if challenged
+- [ ] SUPPORTING_DOCUMENTS lists every document the client provided, with location; or "None"
 
 If any check fails, fix before output.
 
@@ -176,6 +196,12 @@ USERS
 - Salon clients (existing and new): book a service with a chosen stylist and time, pay a deposit online.
 - Stylists: see their daily schedule, mark walk-ins or blocks.
 - Owner: manage stylist availability, view bookings, see deposit revenue.
+
+SCALE
+- Tenants: n/a — single-tenant
+- Users per tenant: 1 owner, 3 stylists, ~200-500 clients (estimate; brief silent on client volume)
+- Total users at launch: ~5 staff + initial clients
+- Expected growth: low; single-location salon, not adding stylists in year 1
 
 CORE FEATURES
 1. [P0] Book appointment — Client picks service, stylist, time slot; pays deposit via Stripe; gets email confirmation.
@@ -222,6 +248,9 @@ ASSUMPTIONS
 - Stripe is the payment processor; EUR currency.
 - Stylists log in with email/password; clients book without an account.
 - Hosting on Vercel + Supabase per studio defaults.
+
+SUPPORTING_DOCUMENTS
+- None.
 ```
 
 Notice: the brief said "maybe an app later" — that's adjacent, so it's in OUT OF SCOPE. The brief said "pay a deposit" but didn't say how much — that's an OPEN QUESTION, not a guess. Stripe was an ASSUMPTION because it's the studio default.
